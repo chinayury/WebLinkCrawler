@@ -24,6 +24,7 @@ import csv
 import json
 import os
 import random
+import re
 import ssl
 import threading
 import time
@@ -56,6 +57,8 @@ log = get_logger()
 _RESOURCE_TAGS = ("img", "link", "script", "iframe", "area", "base")
 # 支持 srcset 的标签
 _SRCSET_TAGS = ("img", "source")
+# 候选 URL 从第一个非分隔符开始，到 HTML ASCII 空白为止，内部可含逗号。
+_SRCSET_URL = re.compile(r"[^,\t\n\f\r ][^\t\n\f\r ]*")
 # 视为“重定向”的状态码
 _REDIRECT_CODES = (301, 302, 303, 307, 308)
 # 允许出现在结果中的协议（ftp/sftp 只用于分类，不交给 requests 请求）
@@ -320,6 +323,28 @@ def _parse_robots_rules(text):
     else:
         rules = [("disallow", p) for p in disallow]
     return rules, delay
+
+
+def _srcset_urls(value):
+    """提取每个图片候选的 URL。描述符只用于定位下一个候选。"""
+    pos = 0
+    while match := _SRCSET_URL.search(value, pos):
+        url = match.group()
+        yield url.rstrip(",")
+        pos = match.end()
+        if url.endswith(","):
+            continue
+        # 描述符中的括号可以包含逗号，只有括号外的逗号才开始下一项。
+        in_parens = False
+        while pos < len(value):
+            char = value[pos]
+            pos += 1
+            if char == "," and not in_parens:
+                break
+            if char == "(":
+                in_parens = True
+            elif char == ")":
+                in_parens = False
 
 
 def same_domain(a, b):
@@ -1136,13 +1161,7 @@ class CrawlerEngine:
                     srcset = tag.get("srcset")
                     if not srcset:
                         continue
-                    for part in str(srcset).split(","):
-                        part = part.strip()
-                        if not part:
-                            continue
-                        pieces = part.split()
-                        if pieces and pieces[0]:
-                            raw.append(pieces[0])
+                    raw.extend(_srcset_urls(srcset))
             except Exception as exc:
                 log.debug("遍历标签异常(%s): %s", self._safe_url(base_url), type(exc).__name__)
 

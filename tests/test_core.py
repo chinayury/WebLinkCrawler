@@ -159,6 +159,31 @@ class CrawlerPureFunctionTest(unittest.TestCase):
                 self.assertEqual(engine.extract_links(html, page, selector),
                                  [media + entry for entry in expected])
 
+    def test_srcset_preserves_commas_inside_candidate_urls(self):
+        engine = CrawlerEngine(ConfigManager())
+        page = "https://example.org/gallery/"
+        for tag in ("img", "source"):
+            with self.subTest(tag=tag):
+                html = (f'<{tag} srcset="data:image/png;base64,AAAA 1x,'
+                        ' media/card,blue.png 2x, /large?size=640,480 3x">')
+                self.assertEqual(engine.extract_links(html, page, tag), [
+                    page + "media/card,blue.png",
+                    "https://example.org/large?size=640,480",
+                ])
+
+    def test_srcset_recognizes_candidate_boundaries(self):
+        engine = CrawlerEngine(ConfigManager())
+        page = "https://example.org/"
+        for srcset, names in (
+            ("a.png,b.png", ["a.png,b.png"]),
+            ("a.png,\tb.png 2x,c.png 3x", ["a.png", "b.png", "c.png"]),
+            ("a.png future(x,y), b.png 2x", ["a.png", "b.png"]),
+            (", ,\n", []),
+        ):
+            with self.subTest(srcset=srcset):
+                self.assertEqual(engine.extract_links(f'<img srcset="{srcset}">', page),
+                                 [page + name for name in names])
+
     def test_csv_cell_neutralizes_formula_injection(self):
         # F-01：以 = + - @ 或制表/回车开头的单元格统一加单引号前缀
         for raw in ("=cmd|' /c calc'!A1", "+1", "-x", "@SUM(A1)", "\tTab", "\rCR"):
