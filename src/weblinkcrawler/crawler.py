@@ -57,6 +57,9 @@ log = get_logger()
 _RESOURCE_TAGS = ("img", "link", "script", "iframe", "area", "base")
 # 支持 srcset 的标签
 _SRCSET_TAGS = ("img", "source")
+# 常见懒加载图片属性；真实地址存在时不再把占位 src 当作资源。
+_LAZY_SRC_ATTRS = ("data-src", "data-lazy-src", "data-original")
+_LAZY_SRCSET_ATTRS = ("data-srcset",)
 # 候选 URL 从第一个非分隔符开始，到 HTML ASCII 空白为止，内部可含逗号。
 _SRCSET_URL = re.compile(r"[^,\t\n\f\r ][^\t\n\f\r ]*")
 # 视为“重定向”的状态码
@@ -345,6 +348,20 @@ def _srcset_urls(value):
                 in_parens = True
             elif char == ")":
                 in_parens = False
+
+
+def _redirect_cookies(cookies, origin_url, next_url):
+    """配置 Cookie 仅绑定种子主机，跨主机重定向不得携带。"""
+    if not cookies:
+        return cookies
+    try:
+        origin_host = (urlsplit(origin_url).hostname or "").rstrip(".").lower()
+        next_host = (urlsplit(next_url).hostname or "").rstrip(".").lower()
+    except (TypeError, ValueError):
+        return None
+    if origin_host and origin_host == next_host:
+        return cookies
+    return None
 
 
 def same_domain(a, b):
@@ -947,7 +964,7 @@ class CrawlerEngine:
             current_url = next_url
             try:
                 response = self._request(method, next_url, headers, proxies,
-                    cookies, timeout)
+                    _redirect_cookies(cookies, origin_url, next_url), timeout)
             except Exception as exc:
                 log.error("重定向后请求失败 %s: %s",
                     self._safe_url(next_url), type(exc).__name__)
@@ -1055,6 +1072,16 @@ class CrawlerEngine:
             if response is None:
                 return None
 
+            # 原 URL 允许不代表重定向后的最终页面也允许；读 body 前按最终
+            # response.url 再检查一次 robots，避免从 Disallow 页面抽链。
+            if method != "HEAD" and read_body:
+                final_url = getattr(response, "url", None) or url
+                if final_url != url and not self.robots_allows(final_url):
+                    log.warning("重定向后页面被 robots 拒绝，已停止: %s",
+                        self._safe_url(final_url))
+                    self._safe_close(response)
+                    return None
+
             # HEAD 与「只读 GET」都只需要响应头，关闭响应体后直接返回
             if method == "HEAD" or not read_body:
                 self._safe_close(response)
@@ -1104,7 +1131,8 @@ class CrawlerEngine:
         """从 HTML中提取规范化后的绝对链接（去重、保持出现顺序）。
 
         提取范围：a[href]；img/link/script/iframe/area/base的 src|href；
-        img/source的 srcset。查找范围含 CSS 选中的元素及其后代；
+        img/source的 srcset、data-srcset，以及 data-src/data-lazy-src/
+        data-original 懒加载地址。查找范围含 CSS 选中的元素及其后代；
         选择器为空、非法或选不到元素时回退整页。
         """
         if not html:
@@ -1155,10 +1183,20 @@ class CrawlerEngine:
                         href = (tag.get("href") or "").strip()
                         if href and not href.startswith("#"):
                             raw.append(_resolve_base_href(href, base_url))
+                    elif tag.name in _SRCSET_TAGS:
+                        lazy_src = [tag.get(name) for name in _LAZY_SRC_ATTRS
+                                    if str(tag.get(name) or "").strip()]
+                        lazy_srcset = next((tag.get(name) for name in _LAZY_SRCSET_ATTRS
+                                            if str(tag.get(name) or "").strip()), None)
+                        if lazy_src or lazy_srcset:
+                            raw.extend(lazy_src)
+                        else:
+                            raw.append(tag.get("src"))
                     else:
                         raw.append(tag.get("src") or tag.get("href"))
                 for tag in matching_tags(target, _SRCSET_TAGS):
-                    srcset = tag.get("srcset")
+                    srcset = next((tag.get(name) for name in _LAZY_SRCSET_ATTRS
+                                   if str(tag.get(name) or "").strip()), None) or tag.get("srcset")
                     if not srcset:
                         continue
                     raw.extend(_srcset_urls(srcset))

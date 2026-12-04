@@ -14,16 +14,17 @@ WebLinkCrawler 是一款面向运维、内容整理与站点巡检场景的 Wind
 - **多目标抓取**：单 / 多 URL，支持导入（UTF-8 / GBK / GB18030 / BIG5 自动识别）、导出、格式校验与去重。
 - **多维筛选**：单选 / 多选文件分类、HTTPS / HTTP、关键词（子串 / 正则）。
 - **区域限定**：CSS 选择器限定抓取范围；PyQt5 网页预览点选（未安装时降级为 HTML 结构点选）。
+- **懒加载图片**：提取 `data-src`、`data-lazy-src`、`data-original` 与 `data-srcset`；存在真实懒加载地址时不再把占位 `src` 当作资源。
 - **深度抓取**：同域 BFS，0–5 级可配，有界并发（1–64）与最大页数上限（1–100000）。
-- **请求策略**：动态 UA、HTTP / SOCKS5 代理、Cookie、per-host 请求节流 / 重试 / 超时与指数退避（429 / 503 / 408 支持 Retry-After）。
-- **爬虫礼仪**：可选 robots.txt 遵循（`*` 通配、`$` 锚定、Allow 最长优先）与 Crawl-delay。
+- **请求策略**：动态 UA、HTTP / SOCKS5 代理、Cookie（配置 Cookie 仅绑定种子主机，跨主机重定向不携带）、per-host 请求节流 / 重试 / 超时与指数退避（429 / 503 / 408 支持 Retry-After）。
+- **爬虫礼仪**：可选 robots.txt 遵循（`*` 通配、`$` 锚定、Allow 最长优先、重定向后按最终 URL 复检）与 Crawl-delay。
 - **排除规则**：通配 / 正则，抓取阶段即过滤噪声链接。
 - **文件过滤**：按 Content-Length（MB）与 Last-Modified（天）过滤，并发探测。
 - **去重口径**：raw URL + canonical key 双轨制（导出入库一律写原始 URL）；query 噪声参数黑白名单，白名单优先保护真分页参数。
 - **断点续爬**：SQLite 持久化任务与已访问页面，恢复时跳过已访问页面、合并已有结果。
 - **链接体检**：并发 HEAD 校验（HEAD 被拒时回退只读 GET），五级分级（可用 / 重定向 / 受限 / 失效 / 异常），结果入库。
 - **结构化导出**：TXT（兼容旧版式）、CSV（utf-8-sig，Excel 友好）、JSON（含元信息）。
-- **安全边界**：协议 / 主机校验、逐跳重定向校验、私有地址拦截（含 CGNAT 网段与 IPv4-mapped IPv6，网段明细见 [docs/04-安全设计说明.md](docs/04-安全设计说明.md)；种子与页面链接默认拦截，`network_policy.block_private_targets` 可配置放行）、域名解析失败 fail-closed、响应体上限、导出 CSV 公式注入中和、参数化 SQL、DDL 标识符白名单、日志脱敏。
+- **安全边界**：协议 / 主机校验、逐跳重定向校验、私有地址拦截（含 CGNAT、IPv4-mapped IPv6 与 NAT64 `64:ff9b::/96`，网段明细见 [docs/04-安全设计说明.md](docs/04-安全设计说明.md)；种子与页面链接默认拦截，`network_policy.block_private_targets` 可配置放行）、域名解析失败 fail-closed、响应体上限、导出 CSV 公式注入中和、参数化 SQL、DDL 标识符白名单、日志脱敏。
 
 ## 技术栈
 

@@ -35,6 +35,16 @@ class ResolvePinnedIpTest(unittest.TestCase):
     def test_intranet_allowed_when_opted_in(self):
         self.assertEqual("127.0.0.1", resolve_pinned_ip("localhost", allow_private=True))
 
+    def test_nat64_private_address_fails_closed(self):
+        infos = [(2, 1, 6, "", ("64:ff9b::7f00:1", 0))]
+        with mock.patch("weblinkcrawler.security.socket.getaddrinfo", return_value=infos):
+            with self.assertRaises(UnsafeUrlError):
+                resolve_pinned_ip("nat64.example", allow_private=False)
+            self.assertEqual(
+                "64:ff9b::7f00:1",
+                resolve_pinned_ip("nat64.example", allow_private=True),
+            )
+
     def test_dns_failure_fails_closed(self):
         # .invalid TLD 保证 NXDOMAIN（RFC 2606），离线可复现
         with self.assertRaises(UnsafeUrlError):

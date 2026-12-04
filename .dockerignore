@@ -22,3 +22,15 @@ tests
 enhanced_config.json
 file_type_config.json
 crawling_progress.db
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+.coverage.*
+htmlcov
+config.json
+*.db-shm
+*.db-wal
+packaging/version_info.txt
+.vscode
+.idea

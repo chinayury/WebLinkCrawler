@@ -17,6 +17,18 @@ class UnsafeUrlError(ValueError):
 # RFC 6598 共享地址空间（运营商级 NAT，100.64.0.0/10）：
 # Python 的 ipaddress.is_private 不覆盖该段，显式拦截，避免被当作公网地址放行（F-02）。
 _CGNAT_NET = ipaddress.ip_network("100.64.0.0/10")
+# RFC 6052 通用 NAT64 前缀：低 32 位嵌入 IPv4，需先还原再判私网。
+_NAT64_NET = ipaddress.ip_network("64:ff9b::/96")
+
+
+def _normalize_ip(ip):
+    """把 IPv4-mapped / NAT64 IPv6 还原为内层 IPv4，其余地址原样返回。"""
+    if ip.version == 6:
+        if ip.ipv4_mapped is not None:
+            return ip.ipv4_mapped
+        if ip in _NAT64_NET:
+            return ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+    return ip
 
 
 def is_ip_literal(host):
@@ -33,15 +45,14 @@ def is_private_host(host):
 
     覆盖：RFC1918 私有段、回环、链路本地、保留、未指定、组播、
     CGNAT 100.64.0.0/10，以及 IPv4-mapped IPv6（::ffff:x.x.x.x 按内层
-    IPv4 判定，堵住「映射绕过」）。
+    IPv4 判定，堵住「映射绕过」）和 NAT64（64:ff9b::/96 按内层 IPv4 判定）。
     """
     host = (host or "").strip("[]").rstrip(".").lower()
     if host in ("localhost", "localhost.localdomain", "ip6-localhost"):
         return True
     try:
         ip = ipaddress.ip_address(host)
-        if ip.version == 6 and ip.ipv4_mapped is not None:
-            ip = ip.ipv4_mapped
+        ip = _normalize_ip(ip)
         if ip.version == 4 and ip in _CGNAT_NET:
             return True
         return bool(

@@ -54,13 +54,16 @@ class SecurityTest(unittest.TestCase):
             "127.0.0.1", "10.0.0.5", "172.16.0.1", "192.168.1.1",
             "100.64.0.1",  # CGNAT（F-02 回归）
             "::ffff:127.0.0.1",  # IPv4-mapped 回环（映射绕过回归）
+            "64:ff9b::7f00:1",  # NAT64 回环
+            "64:ff9b::a00:1",  # NAT64 RFC1918
+            "64:ff9b::c0a8:101",  # NAT64 192.168.1.1
             "localhost", "::1", "169.254.1.1",
         ):
             with self.subTest(host=host):
                 self.assertTrue(is_private_host(host))
 
     def test_public_hosts(self):
-        for host in ("8.8.8.8", "1.1.1.1", "example.com", ""):
+        for host in ("8.8.8.8", "1.1.1.1", "64:ff9b::808:808", "example.com", ""):
             with self.subTest(host=host):
                 self.assertFalse(is_private_host(host))
 
@@ -183,6 +186,42 @@ class CrawlerPureFunctionTest(unittest.TestCase):
             with self.subTest(srcset=srcset):
                 self.assertEqual(engine.extract_links(f'<img srcset="{srcset}">', page),
                                  [page + name for name in names])
+
+    def test_lazy_loading_attributes_preferred_over_placeholders(self):
+        engine = CrawlerEngine(ConfigManager())
+        page = "https://example.org/gallery/"
+        html = (
+            '<img src="placeholder.gif" data-src="real.png" '
+            'data-srcset="real-1x.png 1x, real-2x.png 2x">'
+        )
+        self.assertEqual(engine.extract_links(html, page), [
+            page + "real.png",
+            page + "real-1x.png",
+            page + "real-2x.png",
+        ])
+
+    def test_lazy_loading_attribute_variants_and_fallback(self):
+        engine = CrawlerEngine(ConfigManager())
+        page = "https://example.org/"
+        for attr in ("data-src", "data-lazy-src", "data-original"):
+            with self.subTest(attr=attr):
+                html = f'<img src="placeholder.gif" {attr}="lazy.png">'
+                self.assertEqual(engine.extract_links(html, page), [page + "lazy.png"])
+        self.assertEqual(
+            engine.extract_links('<img src="normal.png">', page),
+            [page + "normal.png"],
+        )
+        self.assertEqual(
+            engine.extract_links('<img src="normal.png" data-src="  ">', page),
+            [page + "normal.png"],
+        )
+        self.assertEqual(
+            engine.extract_links(
+                '<source srcset="placeholder.png 1x" '
+                'data-srcset="real.png 1x, real@2x.png 2x">', page,
+            ),
+            [page + "real.png", page + "real@2x.png"],
+        )
 
     def test_csv_cell_neutralizes_formula_injection(self):
         # F-01：以 = + - @ 或制表/回车开头的单元格统一加单引号前缀
