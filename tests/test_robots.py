@@ -38,6 +38,23 @@ class ParseRobotsRulesTest(unittest.TestCase):
         )
         self.assertEqual(2.5, delay)
 
+    def test_leading_utf8_bom_is_ignored(self):
+        text = (
+            "\ufeffUser-agent: *\n"
+            "Disallow: /private/\n"
+            "Allow: /private/ok$\n"
+            "Crawl-delay: 1.5\n"
+        )
+        for value in (text, text.encode("utf-8")):
+            with self.subTest(input_type=type(value).__name__):
+                rules, delay = _parse_robots_rules(value)
+                self.assertEqual(
+                    [("allow", "/private/ok$"), ("disallow", "/private/")],
+                    rules,
+                )
+                self.assertEqual(1.5, delay)
+        self.assertEqual(_parse_robots_rules("\ufeff"), ([], 0.0))
+
     def test_other_agent_group_ignored_and_star_reentry(self):
         text = (
             "User-agent: Googlebot\n"

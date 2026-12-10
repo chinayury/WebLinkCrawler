@@ -293,9 +293,13 @@ def _parse_robots_rules(text):
     - 仅采纳 ``User-agent: *`` 分组；进入其他分组即停止收集，回到 ``*`` 行再进入；
     - 行内注释剥离、空行/无冒号行跳过、空 ``Disallow:`` 值跳过（语义为全放行）；
     - ``Crawl-delay`` 浮点容错（非法值归 0）；
+    - 容忍开头 UTF-8 BOM，避免首行 ``User-agent`` 无法识别；
     - 存在 Allow 规则时统一为 allow 在前、disallow 在后的 (类型, 规则) 二元组，
       交由 ``robots_allows`` 做 RFC 9309 最长匹配优先判定。
     """
+    if isinstance(text, bytes):
+        text = text.decode("utf-8", errors="replace")
+    text = (text or "").lstrip("\ufeff")
     allow, disallow = [], []
     agent_matches = False
     delay = 0.0
