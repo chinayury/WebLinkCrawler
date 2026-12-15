@@ -130,6 +130,29 @@ class CrawlerPureFunctionTest(unittest.TestCase):
             "https://example.org/docs/media/b.png",
         ])
 
+    def test_base_in_template_svg_math_is_not_document_base(self):
+        engine = CrawlerEngine(ConfigManager())
+        page = "https://example.org/docs/index.html"
+        for html in (
+            '<svg><base href="/baz/"></svg><base href="/foo/"><a href="g">g</a>',
+            '<template><base href="/tpl/"></template><base href="/foo/"><a href="g">g</a>',
+            '<math><base href="/m/"></math><base href="/foo/"><a href="g">g</a>',
+        ):
+            with self.subTest(html=html):
+                links = engine.extract_links(html, page)
+                self.assertIn("https://example.org/foo/g", links)
+                self.assertNotIn("https://example.org/baz/g", links)
+                self.assertNotIn("https://example.org/tpl/g", links)
+                self.assertNotIn("https://example.org/m/g", links)
+
+    def test_base_inside_html_integration_point_is_kept(self):
+        engine = CrawlerEngine(ConfigManager())
+        page = "https://example.org/docs/index.html"
+        html = ('<svg><foreignObject><base href="/fo/"></foreignObject></svg>'
+                '<a href="g">g</a>')
+        links = engine.extract_links(html, page)
+        self.assertIn("https://example.org/fo/g", links)
+
     def test_selected_content_uses_document_base(self):
         engine = CrawlerEngine(ConfigManager())
         page = "https://example.org/docs/index.html"

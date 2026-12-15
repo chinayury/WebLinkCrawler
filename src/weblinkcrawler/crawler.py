@@ -272,6 +272,34 @@ def _resolve_base_href(href, response_url):
     return absolute
 
 
+def _is_html_base(tag):
+    """按 HTML 标准判断 base 是否属于 HTML 命名空间的文档树。
+
+    ``html.parser`` 不区分命名空间：``<template>`` 内容属于独立文档片段，
+    SVG/MathML 里的 ``<base>`` 不是文档基准；但 ``foreignObject``/``desc``/
+    ``title``/``annotation-xml`` 等 HTML 集成点内的元素回到 HTML 命名空间，
+    其中的 base 仍然有效。向上走祖先链，遇到集成点即视为 HTML，
+    遇到 template/svg/math 即排除。
+    """
+    node = tag.parent
+    while node is not None and getattr(node, "name", None):
+        name = node.name
+        if name in ("foreignobject", "desc", "title", "annotation-xml"):
+            return True
+        if name in ("template", "svg", "math"):
+            return False
+        node = node.parent
+    return True
+
+
+def _document_base(soup, response_url):
+    """取树序中第一个 HTML 命名空间、带 href 的 base 作为文档基准。"""
+    for tag in soup.find_all("base", href=True):
+        if _is_html_base(tag):
+            return _resolve_base_href(tag["href"], response_url) or response_url
+    return response_url
+
+
 def _csv_cell(value):
     """中和 CSV 公式注入（F-01）。
 
@@ -1154,10 +1182,7 @@ class CrawlerEngine:
             log.warning("HTML解析失败(%s): %s", self._safe_url(base_url), type(exc).__name__)
             return []
 
-        first_base = soup.find("base", href=True)
-        document_url = base_url
-        if first_base is not None:
-            document_url = _resolve_base_href(first_base["href"], base_url) or base_url
+        document_url = _document_base(soup, base_url)
 
         targets = [soup]
         selector = (css_selector or "").strip()

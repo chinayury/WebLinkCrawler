@@ -2,6 +2,10 @@
 
 >规则：仅追加，不修改历史记录。版本号严格对齐代码 `src/weblinkcrawler/__init__.py`。
 
+## [v0.6.10] -2026-12-15
+
+- 修复 `<template>`、SVG、MathML 内的 `<base>` 被误当作文档基准的问题。文档基准只取 HTML 命名空间中树序第一个带 `href` 的 base；`foreignObject` 等 HTML 集成点内的 base 仍然有效。
+
 ## [v0.6.9] -2026-12-11
 
 - 修复 robots.txt 开头带 UTF-8 BOM 时首行 `User-agent` 无法识别、后续规则失效的问题。
