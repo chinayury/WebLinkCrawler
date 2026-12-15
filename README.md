@@ -17,7 +17,7 @@ WebLinkCrawler 是一款面向运维、内容整理与站点巡检场景的 Wind
 - **懒加载图片**：提取 `data-src`、`data-lazy-src`、`data-original` 与 `data-srcset`；存在真实懒加载地址时不再把占位 `src` 当作资源。
 - **深度抓取**：同域 BFS，0–5 级可配，有界并发（1–64）与最大页数上限（1–100000）。
 - **请求策略**：动态 UA、HTTP / SOCKS5 代理、Cookie（配置 Cookie 仅绑定种子主机，跨主机重定向不携带）、per-host 请求节流 / 重试 / 超时与指数退避（429 / 503 / 408 支持 Retry-After）。
-- **爬虫礼仪**：可选 robots.txt 遵循（兼容 UTF-8 BOM、`*` 通配、`$` 锚定、Allow 最长优先、重定向后按最终 URL 复检）与 Crawl-delay。
+- **爬虫礼仪**：可选 robots.txt 遵循（兼容 UTF-8 BOM、`*` 通配、`$` 锚定、Allow 最长优先、重定向后按最终 URL 复检）与 Crawl-delay（对每个已发出请求生效，含非 HTML 资源与失败请求）。
 - **排除规则**：通配 / 正则，抓取阶段即过滤噪声链接。
 - **文件过滤**：按 Content-Length（MB）与 Last-Modified（天）过滤，并发探测。
 - **去重口径**：raw URL + canonical key 双轨制（导出入库一律写原始 URL）；query 噪声参数黑白名单，白名单优先保护真分页参数。

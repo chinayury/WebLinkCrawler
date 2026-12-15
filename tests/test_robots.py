@@ -15,7 +15,11 @@ from __future__ import annotations
 import os
 import shutil
 import tempfile
+import threading
 import unittest
+from unittest import mock
+
+import requests
 
 from weblinkcrawler.crawler import CrawlerEngine, _parse_robots_rules
 from weblinkcrawler.config import ConfigManager
@@ -146,6 +150,78 @@ class RobotsAllowsIntegrationTest(unittest.TestCase):
     def test_no_rules_allows_everything(self):
         self._seed([])
         self.assertTrue(self.engine.robots_allows("https://example.com/anything"))
+
+
+class RobotsCrawlDelayAppliedTest(unittest.TestCase):
+    """Crawl-delay 与响应类型无关：非 HTML 资源、请求失败同样受节奏约束（无网络）。"""
+
+    def setUp(self):
+        self._orig_cwd = os.getcwd()
+        self._tmp = tempfile.mkdtemp(prefix="wlc-delay-test-")
+        os.chdir(self._tmp)
+        self.engine = CrawlerEngine(
+            ConfigManager(
+                config_file=os.path.join(self._tmp, "file_type_config.json"),
+                enhanced_config_file=os.path.join(self._tmp, "enhanced_config.json"),
+            ),
+            db=None,
+        )
+        self.engine.config.load_file_types()
+        self.engine.config.load_enhanced()
+        self.waits = []
+        waits = self.waits
+
+        class RecordingEvent(threading.Event):
+            def wait(self, timeout=None):
+                waits.append(timeout)
+                return False
+
+        self.engine._stop_event = RecordingEvent()
+
+    def tearDown(self):
+        os.chdir(self._orig_cwd)
+        shutil.rmtree(self._tmp, ignore_errors=True)
+
+    @staticmethod
+    def _response(url, content_type):
+        response = requests.Response()
+        response.status_code = 200
+        response.url = url
+        response.headers["Content-Type"] = content_type
+        return response
+
+    def _round(self, response):
+        url = "https://example.com/file.pdf"
+        with mock.patch.object(self.engine, "robots_allows", return_value=True), \
+                mock.patch.object(self.engine, "_robots", return_value=([], 3.0)), \
+                mock.patch.object(self.engine, "_fetch_with_retry", return_value=response):
+            return self.engine._crawl_round([url], 0, 1, "", None)
+
+    def test_non_parseable_content_still_honours_crawl_delay(self):
+        self._round(self._response("https://example.com/file.pdf", "application/pdf"))
+        self.assertEqual([3.0], self.waits)
+
+    def test_failed_request_still_honours_crawl_delay(self):
+        self._round(None)
+        self.assertEqual([3.0], self.waits)
+
+    def test_crawl_delay_capped_at_ten_seconds(self):
+        with mock.patch.object(self.engine, "robots_allows", return_value=True), \
+                mock.patch.object(self.engine, "_robots", return_value=([], 30.0)), \
+                mock.patch.object(self.engine, "_fetch_with_retry",
+                                  return_value=self._response(
+                                      "https://example.com/file.pdf", "application/pdf")):
+            self.engine._crawl_round(["https://example.com/file.pdf"], 0, 1, "", None)
+        self.assertEqual([10.0], self.waits)
+
+    def test_zero_crawl_delay_does_not_wait(self):
+        with mock.patch.object(self.engine, "robots_allows", return_value=True), \
+                mock.patch.object(self.engine, "_robots", return_value=([], 0.0)), \
+                mock.patch.object(self.engine, "_fetch_with_retry",
+                                  return_value=self._response(
+                                      "https://example.com/file.pdf", "application/pdf")):
+            self.engine._crawl_round(["https://example.com/file.pdf"], 0, 1, "", None)
+        self.assertEqual([], self.waits)
 
 
 if __name__ == "__main__":

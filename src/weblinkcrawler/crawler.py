@@ -1660,29 +1660,33 @@ class CrawlerEngine:
                 if not self.robots_allows(target_url):
                     self._emit(on_event, "log", "warn", f"[robots拒绝] {self._safe_url(target_url)}")
                     return target_url, []
-                delay =0.0
+                delay = 0.0
                 if self.config.get_bool(
                     "network_policy", "respect_robots", default=True,
                 ):
                     _disallow, delay = self._robots(target_url)
-                # 429/503/408 先退避重试；次数用尽按失败处理，不抽链
-                response = self._fetch_with_retry(target_url, on_event)
-                if response is None:
-                    self._emit(on_event, "log", "error", f"[请求失败] {self._safe_url(target_url)}")
-                    return target_url, []
-                if not self._should_parse_body(response):
-                    # Content-Type 闸门：非可解析类型（JSON/二进制/媒体）不解析、
-                    # 不下钻；链接是否存活由体检阶段的 HEAD 判定，两者互不重复
-                    self._emit(on_event, "log", "info",
-                        f"[跳过解析] {self._safe_url(target_url)} 非可解析内容类型")
-                    return target_url, []
-                links = self.extract_links(
-                    self._decode(response), response.url, selector,
-                )
-                if delay > 0:
-                    # 与退避等待同手法：Crawl-delay 等待也可被 stop 即时打断
-                    self._stop_event.wait(min(delay, 10.0))
-                return target_url, links
+                try:
+                    # 429/503/408 先退避重试；次数用尽按失败处理，不抽链
+                    response = self._fetch_with_retry(target_url, on_event)
+                    if response is None:
+                        self._emit(on_event, "log", "error", f"[请求失败] {self._safe_url(target_url)}")
+                        return target_url, []
+                    if not self._should_parse_body(response):
+                        # Content-Type 闸门：非可解析类型（JSON/二进制/媒体）不解析、
+                        # 不下钻；链接是否存活由体检阶段的 HEAD 判定，两者互不重复
+                        self._emit(on_event, "log", "info",
+                            f"[跳过解析] {self._safe_url(target_url)} 非可解析内容类型")
+                        return target_url, []
+                    links = self.extract_links(
+                        self._decode(response), response.url, selector,
+                    )
+                    return target_url, links
+                finally:
+                    # Crawl-delay 约束的是"对本站的请求节奏"，与响应类型无关：
+                    # 非可解析内容、请求失败同样计一次请求，因此放在 finally 里
+                    # 统一等待，避免提前 return 绕过（与退避等待同手法，可被 stop 打断）
+                    if delay > 0:
+                        self._stop_event.wait(min(delay, 10.0))
             except Exception as exc:
                 self._emit(on_event, "log", "error",
                     f"[抓取异常] {self._safe_url(target_url)}: {type(exc).__name__}")
