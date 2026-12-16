@@ -1,5 +1,5 @@
 # Copyright (C) 2026 智维ITMSKY
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 
 """配置层（config.py ConfigManager）的回归测试：临时文件目录，无网络。
 

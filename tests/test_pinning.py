@@ -1,5 +1,5 @@
 # Copyright (C) 2026 智维ITMSKY
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 
 """DNS 重绑定 TOCTOU 防护（连接层 IP 钉定）的单元与端到端测试。
 

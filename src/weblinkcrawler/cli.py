@@ -1,5 +1,5 @@
 # Copyright (C) 2026 智维ITMSKY
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 
 """命令行入口：``weblinkcrawler``（console script）与 ``python -m weblinkcrawler`` 共用。
 

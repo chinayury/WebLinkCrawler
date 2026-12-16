@@ -1,5 +1,5 @@
 # Copyright (C) 2026 智维ITMSKY
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 
 """配置管理：默认值合并 / 迁移 / 校验 / URL 规范化。
 

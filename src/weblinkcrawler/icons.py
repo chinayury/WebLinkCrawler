@@ -1,5 +1,5 @@
 # Copyright (C) 2026 智维ITMSKY
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 
 """纯 Python 线性图标渲染（无第三方图像依赖）—— 「墨线」Ink-Line 风格。
 

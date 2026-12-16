@@ -1,5 +1,5 @@
 # Copyright (C) 2026 智维ITMSKY
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 
 """视觉体系「宣纸·墨黛」（Rice Paper & Ink）—— 全浅色，无暗色主题，无背景图。
 

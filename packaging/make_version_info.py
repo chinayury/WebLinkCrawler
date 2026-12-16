@@ -1,5 +1,5 @@
 # Copyright (C) 2026 智维ITMSKY
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 """生成 PyInstaller Windows 版本资源文件。
 
 从 ``weblinkcrawler.APP_VERSION`` / ``APP_VENDOR`` / ``APP_COPYRIGHT`` 等常量生成

@@ -1,5 +1,5 @@
 # Copyright (C) 2026 智维ITMSKY
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 
 """核心层单元测试（无网络、无 tkinter 依赖）。
 
@@ -41,7 +41,7 @@ class VersionMetadataTest(unittest.TestCase):
         self.assertEqual(APP_VERSION, match.group(1))
 
     def test_license_and_copyright_constants(self):
-        self.assertEqual("AGPL-3.0-or-later", APP_LICENSE)
+        self.assertEqual("MIT", APP_LICENSE)
         self.assertTrue(APP_NAME_EN)
         self.assertTrue(APP_COPYRIGHT)
 
